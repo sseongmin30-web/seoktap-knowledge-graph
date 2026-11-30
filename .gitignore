@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+**/Neo4j-*-Created-*.txt
+**/mcp_config.json
+node_modules/
+.next/
+.vercel/
+.DS_Store
