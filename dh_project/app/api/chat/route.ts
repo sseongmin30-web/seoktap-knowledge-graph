@@ -134,6 +134,130 @@ function summarize(kind: Kind, evidence: Evidence[]) {
   }).join('\n');
 }
 
+type GenreShares = NonNullable<ReturnType<typeof summarizeGenreShare>['genreShares']>;
+
+const interpretationTopics = {
+  artists: {
+    lens: '연예인 라인업은 대학 축제가 관객에게 어떤 공연을 선보였는지 보여 주는 문화 프로그램의 기록입니다.',
+    limit: '섭외 의도나 관객 선호를 판단하려면 기획 문서나 관객 자료가 더 필요합니다.',
+  },
+  studentStages: {
+    lens: '학생 공연은 교내 구성원이 무대의 관객인 동시에 축제 프로그램을 만드는 주체로 참여했음을 보여 줍니다.',
+    limit: '출연 기록으로는 섭외 과정이나 학생 전체의 참여 기회를 판단하기 어렵습니다.',
+  },
+  organizations: {
+    lens: '외부 조직의 부스 운영은 캠퍼스 축제가 무대 관람을 넘어 외부 단체와 접점을 만드는 장이었음을 보여 줍니다.',
+    limit: '운영 기록만으로는 협찬 계약이나 각 조직의 참여 목적을 확인하기 어렵습니다.',
+  },
+  studentBooths: {
+    lens: '학생 주체의 부스 운영은 교내 구성원이 일상의 활동을 축제 방문자와 나누는 참여 방식으로 볼 수 있습니다.',
+    limit: '운영 기록으로는 부스의 세부 활동이나 학생 전체의 참여도를 판단하기 어렵습니다.',
+  },
+};
+
+function interpretGenreShares(shares: GenreShares, filter: string) {
+  const [first, second] = shares;
+  if (second && !filter) {
+    const idols = shares.map(({ total, shares: groups }) => {
+      const count = groups.filter(({ category }) => category === '걸그룹' || category === '보이그룹')
+        .reduce((sum, group) => sum + group.count, 0);
+      return (100 * count / total).toFixed(1);
+    });
+    const rock = shares.map(({ shares: groups }) => groups.find(({ category }) => category === '록 밴드')?.count ?? 0);
+    const parallelGrowth = Number(idols[1]) > Number(idols[0]) && rock[1] > rock[0];
+    return [
+      `걸그룹과 보이그룹을 합친 아이돌 그룹의 비중은 ${first.year}년 ${idols[0]}%에서 ${second.year}년 ${idols[1]}%로 달라졌습니다. 록 밴드도 ${rock[0]}팀에서 ${rock[1]}팀으로 변했습니다.`,
+      parallelGrowth
+        ? '아이돌 그룹의 비중이 커진 해에도 록 밴드의 출연이 늘었습니다. 2026년 라인업에서는 집단 퍼포먼스와 밴드 공연이 함께 비중을 갖는 구성을 읽을 수 있습니다.'
+        : '아이돌 그룹의 비중과 록 밴드 출연팀 수를 함께 보면 두 해에 무대가 어떤 공연 형식으로 구성되었는지 비교할 수 있습니다.',
+      interpretationTopics.artists.limit,
+    ].join(' ');
+  }
+
+  const observations = shares.map(({ year, shares: groups }) => {
+    const largest = Math.max(...groups.map(({ count }) => count));
+    const selected = filter ? groups : groups.filter(({ count }) => count === largest);
+    return `${year}년 ${selected.map(({ category, percent }) => `${category} ${percent}%`).join(', ')}`;
+  });
+  return [
+    `연도별 라인업의 구성은 ${observations.join(', ')}로 나타났습니다.`,
+    '이 비율은 출연팀 수를 기준으로 하며, 해당 유형의 무대 시간이나 관객 반응을 해석하려면 별도 자료가 필요합니다.',
+    interpretationTopics.artists.limit,
+  ].join(' ');
+}
+
+function interpret(kind: Kind, evidence: Evidence[], filter: string, days: number[], genreShares?: GenreShares) {
+  if (!evidence.length) return undefined;
+  if (kind === 'artistGenreShare') return genreShares ? interpretGenreShares(genreShares, filter) : undefined;
+  if (kind === 'returning') {
+    const names = [...new Map(evidence.map(({ id, name }) => [id, name])).values()].sort((a, b) => a.localeCompare(b, 'ko'));
+    return `${names.join(', ')}의 반복 출연은 두 해 축제 프로그램 사이에 이어진 출연진이 있었다는 근거입니다. 전체 라인업에서 어느 정도가 교체되었는지는 각 연도의 전체 출연팀과 비교해야 합니다. 반복 섭외의 이유나 관객 반응은 기획 자료나 관객 조사로 확인할 수 있습니다.`;
+  }
+  if (kind === 'artists' && !filter && !days.length) {
+    const { genreShares: shares } = summarizeGenreShare(evidence, '');
+    if (shares?.length) return interpretGenreShares(shares, '');
+  }
+
+  const byYear = [...new Set(evidence.map(({ year }) => year))].sort().map((year) => {
+    const participants = new Map(evidence.filter((row) => row.year === year).map((row) => [row.id, row]));
+    return { year, participants };
+  });
+  const [first, second] = byYear;
+  let observation: string;
+  if (second) {
+    const repeated = [...first.participants.keys()].filter((id) => second.participants.has(id)).length;
+    observation = `질문 범위의 참여 주체는 ${first.year}년 ${first.participants.size}개, ${second.year}년 ${second.participants.size}개였으며, 두 해 모두 확인된 주체는 ${repeated}개입니다. 이 차이로 참여 규모와 참여 주체의 연속성을 함께 살펴볼 수 있습니다.`;
+  } else {
+    const participantList = [...first.participants.values()];
+    const counts = new Map<string, number>();
+    for (const { category } of participantList) {
+      if (category !== '미기재') counts.set(category, (counts.get(category) ?? 0) + 1);
+    }
+    const maximum = Math.max(0, ...counts.values());
+    const leading = [...counts].filter(([, count]) => count === maximum).map(([category]) => category);
+    const scope = days.length ? `${first.year}년 ${days.join('·')}일차` : `${first.year}년`;
+    observation = participantList.length === 1
+      ? `${scope}의 조회 기록에서 ${participantList[0].name}의 참여를 확인할 수 있습니다.`
+      : `${scope}의 조회 범위에서 참여 주체 ${participantList.length}개를 확인했습니다.`;
+    if (participantList.length > 1 && leading.length && leading.length < counts.size) {
+      observation += ` 이 중 ${leading.join(', ')} 유형이 각 ${maximum}개로 가장 많이 나타났습니다.`;
+    }
+  }
+  const { lens, limit } = interpretationTopics[kind];
+  return [observation, lens, limit].join(' ');
+}
+
+async function readRecords<T>(cypher: string, params = {}) {
+  driver ??= neo4j.driver(process.env.NEO4J_URI ?? '', neo4j.auth.basic(process.env.NEO4J_USERNAME ?? '', process.env.NEO4J_PASSWORD ?? ''), { disableLosslessIntegers: true, connectionAcquisitionTimeout: 8000, maxTransactionRetryTime: 2000 });
+  const database = process.env.NEO4J_DATABASE?.trim() || undefined;
+  const session = driver.session({ database, defaultAccessMode: neo4j.session.READ });
+  try {
+    const records = await session.executeRead(async (tx) => (await tx.run(cypher, params)).records, { timeout: 8000 });
+    return records.map((row) => row.toObject() as T);
+  } finally {
+    await session.close();
+  }
+}
+
+export async function GET() {
+  try {
+    const records = await readRecords(`MATCH (f:축제)-[:HAS_DAY]->(d:일자)<-[r:PERFORMED_IN|OPERATED_BOOTH_IN]-(p)
+WHERE f.year IN [2025, 2026] AND (
+  (type(r) = 'PERFORMED_IN' AND (p:연예인 OR p:학생참여주체)) OR
+  (type(r) = 'OPERATED_BOOTH_IN' AND (p:조직 OR p:학생참여주체))
+)
+RETURN DISTINCT p.id AS id, p.name AS name,
+       coalesce(p.genre, p.orgType, p.industry, '미기재') AS category,
+       coalesce(p.participationType, '') AS participation, f.name AS festival, f.year AS year, d.name AS day,
+       type(r) AS relationship,
+       CASE WHEN p:연예인 THEN 'artist' WHEN p:학생참여주체 THEN 'student' ELSE 'organization' END AS kind
+ORDER BY year, day, relationship, kind, name`);
+    return NextResponse.json({ records });
+  } catch {
+    return NextResponse.json({ error: '축제 전체 기록을 불러오지 못했어요. 그래프 초기화를 눌러 다시 시도해 주세요.' }, { status: 502 });
+  }
+}
+
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const question = typeof body?.question === 'string' ? body.question.trim() : '';
@@ -158,23 +282,16 @@ export async function POST(request: Request) {
     filter: plan.kind === 'artistGenreShare' ? '' : filter,
   };
   try {
-    driver ??= neo4j.driver(process.env.NEO4J_URI ?? '', neo4j.auth.basic(process.env.NEO4J_USERNAME ?? '', process.env.NEO4J_PASSWORD ?? ''), { disableLosslessIntegers: true, connectionAcquisitionTimeout: 8000, maxTransactionRetryTime: 2000 });
-    const database = process.env.NEO4J_DATABASE?.trim() || undefined;
-    const session = driver.session({ database, defaultAccessMode: neo4j.session.READ });
-    try {
-      const records = await session.executeRead(async (tx) => (await tx.run(cypher, params)).records, { timeout: 8000 });
-      const evidence = records.map((row) => row.toObject() as Evidence);
-      const summary = plan.kind === 'artistGenreShare' && evidence.length
-        ? summarizeGenreShare(evidence, filter)
-        : { answer: summarize(plan.kind, evidence) };
-      return NextResponse.json({
-        ...summary, evidence, cypher, params,
-        relationship: patterns[plan.kind].relationship, label: patterns[plan.kind].label,
-        title: patterns[plan.kind].title,
-      });
-    } finally {
-      await session.close();
-    }
+    const evidence = await readRecords<Evidence>(cypher, params);
+    const summary: { answer: string; genreShares?: GenreShares } = plan.kind === 'artistGenreShare' && evidence.length
+      ? summarizeGenreShare(evidence, filter)
+      : { answer: summarize(plan.kind, evidence) };
+    return NextResponse.json({
+      ...summary, evidence, cypher, params,
+      interpretation: interpret(plan.kind, evidence, filter, params.days, summary.genreShares),
+      relationship: patterns[plan.kind].relationship, label: patterns[plan.kind].label,
+      title: patterns[plan.kind].title,
+    });
   } catch {
     return NextResponse.json({ error: 'AuraDB 조회에 실패했어요. 인스턴스가 실행 중인지 확인해 주세요.' }, { status: 502 });
   }

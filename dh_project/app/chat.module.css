@@ -77,8 +77,8 @@
 .graphFrame { border-radius: 1rem; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 12px 28px #4a243113; background: #fffcf8; }
 .graphMain { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 21%); }
 .graphCanvas { min-width: 0; }
-.zoomControls { display: flex; gap: .4rem; align-items: center; padding: .65rem .8rem; border-bottom: 1px solid var(--line); background: #fffdfa; }
-.zoomControls button { min-height: 2rem; min-width: 2rem; color: var(--crimson); background: white; border: 1px solid #e3d3d5; border-radius: .45rem; font-size: .86rem; font-weight: 750; padding-inline: .55rem; }
+.zoomControls { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .65rem .8rem; border-bottom: 1px solid var(--line); background: #fffdfa; }
+.zoomControls button, .graphAction { min-height: 2rem; min-width: 2rem; color: var(--crimson); background: white; border: 1px solid #e3d3d5; border-radius: .45rem; font-size: .86rem; font-weight: 750; padding-inline: .55rem; }
 .zoomControls button:hover:not(:disabled) { background: var(--rose); }
 .zoomControls button:disabled { opacity: .45; }
 .graphScroll { overflow: auto; min-height: 14rem; max-height: 31.25rem; cursor: grab; background: radial-gradient(circle, #ddc9c4 1px, transparent 1.2px) 0 0 / 18px 18px; }
@@ -92,12 +92,18 @@
 .node { width: 100px; min-height: 31px; position: absolute; transform: translate(-50%, -50%); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px solid currentColor; border-radius: .47rem; padding: .34rem .28rem; font-size: .84rem; font-weight: 750; box-shadow: 0 2px 5px #4a24311c; }
 .node[data-dim=true] { opacity: .53; }
 .node[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: 2px; }
-.graphFrame [data-node=festival] { color: var(--festival); }
-.graphFrame [data-node=day] { color: var(--day); }
-.graphFrame [data-node=participant] { color: var(--participant); }
-.node[data-node=festival] { background: #fae1e9; }
-.node[data-node=day] { background: #fff0ce; }
-.node[data-node=participant] { background: #e8efff; }
+.network[data-hovering=true] .node[data-dim=true] { opacity: .3; filter: blur(1.5px); }
+.network[data-hovering=true] .edges > path[data-dim=true] { opacity: .16; filter: blur(1px); }
+.node[data-spotlight=true] { z-index: 1; outline: 2px solid currentColor; outline-offset: 2px; box-shadow: 0 4px 12px #4a24314d; }
+.graphFrame [data-node=festival] { color: var(--festival); --node-fill: #fae1e9; }
+.graphFrame [data-node=day] { color: var(--day); --node-fill: #fff0ce; }
+.graphFrame [data-node=performance] { color: #623388; --node-fill: #f0e4fb; }
+.graphFrame [data-node=booth] { color: #00615d; --node-fill: #d9f3ed; }
+.graphFrame [data-node=artist], .graphFrame [data-node=participant] { color: var(--participant); --node-fill: #e8efff; }
+.graphFrame [data-node=student] { color: #364152; --node-fill: #e9edf1; }
+.graphFrame [data-node=organization] { color: #1d6336; --node-fill: #def2e3; }
+.node { background: var(--node-fill); }
+.node[aria-expanded] { width: 132px; }
 .inspector { padding: 1rem; background: #f8f0ed; border-left: 1px solid var(--line); overflow-wrap: anywhere; }
 .inspector h3 { font-size: 1rem; margin-bottom: .65rem; }
 .inspector dt, .inspector p { color: var(--muted); font-size: .88rem; }
@@ -137,3 +143,13 @@
   .header nav a { padding-inline: .27rem; }
   .scope { padding-inline: .75rem; }
 }
+
+.interpretation { border-left: 4px solid var(--crimson); }
+.interpretation p { max-width: 78ch; line-height: 1.75; }
+.historyList { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.historyList li { border-bottom: 1px solid var(--line); }
+.historyList button { width: 100%; text-align: left; color: var(--ink); background: transparent; padding: .8rem .6rem; border: 0; overflow-wrap: anywhere; }
+.historyList button:hover:not(:disabled) { color: var(--crimson); background: var(--rose); }
+.historyEmpty { color: var(--muted); }
+
+.inspector .graphAction { margin-top: .65rem; }

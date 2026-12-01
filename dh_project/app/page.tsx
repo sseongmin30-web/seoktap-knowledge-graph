@@ -7,6 +7,9 @@ import { GraphResults, type Result } from './graph-results';
 
 type SearchResult = { question: string; result?: Result; error?: string };
 
+const historyKey = 'seoktap.search-history.v1';
+const maxHistory = 5;
+
 const scope = [
   ['2025 KUdyssey', '1~3일차'],
   ['2026 Kulimax', '1~3일차'],
@@ -16,6 +19,7 @@ const scope = [
 export default function Home() {
   const [query, setQuery] = useState('');
   const [current, setCurrent] = useState<SearchResult>();
+  const [history, setHistory] = useState<SearchResult[]>([]);
   const [pending, setPending] = useState(false);
   const answerHeading = useRef<HTMLHeadingElement>(null);
   const result = current?.result;
@@ -24,11 +28,25 @@ export default function Home() {
     if (current) answerHeading.current?.focus();
   }, [current]);
 
+  useEffect(() => {
+    try {
+      const items: unknown = JSON.parse(localStorage.getItem(historyKey) ?? '[]');
+      if (Array.isArray(items)) {
+        setHistory(items.filter((item): item is SearchResult => item
+          && typeof item.question === 'string'
+          && (typeof item.error === 'string' || Array.isArray(item.result?.evidence))).slice(0, maxHistory));
+      }
+    } catch {
+      // Search still works if this browser cannot read local storage.
+    }
+  }, []);
+
   async function ask(value: string) {
     const question = value.trim();
     if (!question || pending) return;
     setPending(true);
     setCurrent(undefined);
+    let entry: SearchResult;
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
@@ -36,11 +54,19 @@ export default function Home() {
         body: JSON.stringify({ question }),
       });
       const body = await response.json();
-      setCurrent(response.ok ? { question, result: body } : { question, error: body.error });
+      entry = response.ok ? { question, result: body } : { question, error: body.error };
     } catch {
-      setCurrent({ question, error: '연결이 끊겼어요. 잠시 후 다시 시도해 주세요.' });
+      entry = { question, error: '연결이 끊겼어요. 잠시 후 다시 시도해 주세요.' };
     } finally {
       setPending(false);
+    }
+    setCurrent(entry);
+    const updated = [entry, ...history.filter((item) => item.question !== question)].slice(0, maxHistory);
+    setHistory(updated);
+    try {
+      localStorage.setItem(historyKey, JSON.stringify(updated));
+    } catch {
+      // Keep the current session's history even when local storage is unavailable.
     }
   }
 
@@ -93,7 +119,7 @@ export default function Home() {
         </section>
 
         {current && (
-          <section className={styles.section} id="answer" aria-labelledby="answer-title">
+          <section key={current.question} className={styles.section} id="answer" aria-labelledby="answer-title">
             <div className={styles.sectionHeading}>
               <h2 id="answer-title" className={styles.answerTitle} tabIndex={-1} ref={answerHeading}>답변</h2>
               <p>{current.question}</p>
@@ -116,6 +142,27 @@ export default function Home() {
             )}
           </section>
         )}
+        <section className={styles.section} aria-labelledby="history-title">
+          <div className={styles.sectionHeading}>
+            <h2 id="history-title">최근 질문</h2>
+            <p>이 브라우저에 최대 5개까지 남아요.</p>
+          </div>
+          {history.length ? (
+            <ol className={styles.historyList}>
+              {history.map((entry) => (
+                <li key={entry.question}>
+                  <button type="button" disabled={pending} onClick={() => {
+                    setQuery(entry.question);
+                    if (entry === current) answerHeading.current?.focus();
+                    else setCurrent(entry);
+                  }}>
+                    {entry.question}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : <p className={styles.historyEmpty}>질문을 보내면 여기에 기록돼요.</p>}
+        </section>
       </div>
 
       <footer className={styles.footer}><div className={styles.wrap}>고려대학교 석탑대동제 지식그래프 · 디지털인문학응용 D팀</div></footer>
