@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import styles from './chat.module.css';
+import { YearComparison } from './year-comparison';
+import { DataOverview } from './data-overview';
 import { examples } from './questions';
 import { GraphResults, type Result } from './graph-results';
 
@@ -93,10 +95,12 @@ export default function Home() {
             <strong>DATA SCOPE <span>데이터 범위</span></strong>
             <dl>{scope.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           </div>
+          <DataOverview />
         </div>
       </section>
 
       <div className={`${styles.wrap} ${styles.sections}`}>
+        <YearComparison />
         <section className={styles.section} id="search" aria-labelledby="search-title">
           <div className={styles.sectionHeading}>
             <p className={styles.eyebrow}>Text-to-Cypher</p>

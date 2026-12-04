@@ -1,0 +1,95 @@
+#seoktap-year-comparison {
+    --wine: #880027; --ink: #261b20; --muted: #65565b; --paper: #fffcf8; --line: #e5d8d3;
+    background: var(--paper); color: var(--ink); font-family: system-ui, sans-serif;
+    border: 1px solid var(--line); border-radius: 16px; overflow: hidden; line-height: 1.5;
+  }
+  #seoktap-year-comparison .comparison-header {
+    padding: 18px 22px; border-bottom: 1px solid var(--line);
+    background: radial-gradient(ellipse at 90% 15%, #f1d9d9, transparent 58%), linear-gradient(135deg, #fffcf8, #f7ede6);
+  }
+  #seoktap-year-comparison h2 { margin: 0; font-size: clamp(18px, 3.5vw, 27px); letter-spacing: -.055em; }
+  #seoktap-year-comparison p { margin: 0; }
+  #seoktap-year-comparison header p { margin-top: 3px; color: var(--muted); font-size: 13px; }
+  #seoktap-year-comparison .comparison-content { padding: 13px 16px 16px; }
+  #seoktap-year-comparison .comparison-controls, #seoktap-year-comparison .comparison-presets { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #seoktap-year-comparison .comparison-controls { justify-content: space-between; margin-bottom: 13px; }
+  #seoktap-year-comparison button { font: inherit; touch-action: manipulation; }
+  #seoktap-year-comparison .comparison-controls button {
+    padding: 6px 9px; border: 1px solid #e4cfd0; border-radius: 8px; font-size: 12px; font-weight: 680;
+    background: #fbf4f1; color: #76203d;
+  }
+  #seoktap-year-comparison .comparison-controls button[aria-pressed="true"] { color: #fff; background: var(--wine); border-color: var(--wine); }
+  #seoktap-year-comparison .comparison-controls [data-reset] { background: #fffdfb; }
+  #seoktap-year-comparison .comparison-lanes {
+    display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-size: 11px;
+    padding: 8px 0; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 9px 9px 0 0;
+  }
+  #seoktap-year-comparison .comparison-lanes span:nth-child(2) { color: var(--wine); }
+  #seoktap-year-comparison[data-hierarchy] .comparison-lanes { grid-template-columns: repeat(2, 1fr); }
+  #seoktap-year-comparison[data-hierarchy] .comparison-lanes span:nth-child(2) { display: none; }
+  #seoktap-year-comparison[data-hierarchy] .comparison-graph {
+    background: linear-gradient(90deg, transparent calc(50% - .5px), #e5d8d3 50%, transparent calc(50% + .5px)),
+      radial-gradient(circle, #dfccc6 1px, transparent 1.15px) 0 0 / 16px 16px, #fffaf5;
+  }
+  #seoktap-year-comparison .comparison-node[data-member] { height: 24px; }
+  #seoktap-year-comparison[data-full] .comparison-node[data-member] { height: 21px; padding-inline: 3px; }
+  #seoktap-year-comparison[data-stacked-years] .comparison-lanes { display: none; }
+  #seoktap-year-comparison[data-stacked-years] .comparison-graph {
+    border-top: 1px solid var(--line); border-radius: 9px;
+    background: radial-gradient(circle, #dfccc6 1px, transparent 1.15px) 0 0 / 16px 16px, #fffaf5;
+  }
+  @media (pointer: coarse) {
+    #seoktap-year-comparison .comparison-node[data-member],
+    #seoktap-year-comparison[data-full] .comparison-node[data-member] { height: 42px; }
+  }
+  #seoktap-year-comparison .comparison-graph {
+    position: relative; border: 1px solid var(--line); border-top: none; border-radius: 0 0 9px 9px;
+    background: linear-gradient(90deg, transparent 33.33%, #88000908 33.33% 66.67%, transparent 66.67%),
+      radial-gradient(circle, #dfccc6 1px, transparent 1.15px) 0 0 / 16px 16px, #fffaf5;
+  }
+  #seoktap-year-comparison .comparison-scroll { overflow:auto; max-height:75vh; overflow-anchor:none; }
+  #seoktap-year-comparison[data-hierarchy] .comparison-graph { min-width: 880px; }
+  #seoktap-year-comparison .comparison-edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #seoktap-year-comparison .comparison-edges path { fill: none; stroke: #ac919c; opacity: .34; stroke-width: 1; }
+  #seoktap-year-comparison .comparison-branch {
+    position: absolute; border: 1px solid color-mix(in srgb, var(--mark) 36%, var(--line));
+    border-radius: 10px; background: color-mix(in srgb, var(--fill) 60%, var(--paper));
+    box-sizing: border-box; pointer-events: none;
+  }
+  #seoktap-year-comparison .comparison-edges path[data-structure] { opacity: .6; }
+  #seoktap-year-comparison .comparison-edges path[data-highlight] { stroke: var(--wine); opacity: 1; stroke-width: 2; }
+  #seoktap-year-comparison .comparison-edges path[data-dim] { opacity: .08; }
+  #seoktap-year-comparison [data-kind="festival"] { --mark: #941039; --fill: #f9e1e9; }
+  #seoktap-year-comparison [data-kind="day"] { --mark: #845000; --fill: #fff0ce; }
+  #seoktap-year-comparison [data-kind="artist"] { --mark: #234992; --fill: #e8efff; }
+  #seoktap-year-comparison [data-kind="student"] { --mark: #923a1a; --fill: #ffe7d8; }
+  #seoktap-year-comparison [data-kind="performance"] { --mark: #623388; --fill: #f0e4fb; }
+  #seoktap-year-comparison [data-kind="booth"] { --mark: #00615d; --fill: #d9f3ed; }
+  #seoktap-year-comparison [data-kind="organization"] { --mark: #1d6336; --fill: #def2e3; }
+  #seoktap-year-comparison .comparison-node {
+    position: absolute; transform: translate(-50%, -50%); color: var(--mark); background: var(--fill);
+    border: 1px solid currentColor; border-radius: 7px; height: 30px; padding: 0 5px; font-size: 11px; font-weight: 720;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    transition: left .24s ease, top .24s ease, opacity .16s ease, filter .16s ease;
+  }
+  #seoktap-year-comparison .comparison-node[data-kind="festival"] { height: 36px; font-size: 12px; }
+  #seoktap-year-comparison .comparison-node[data-dim] { opacity: .35; filter: blur(.8px); }
+  #seoktap-year-comparison .comparison-node[data-dim]:is([aria-expanded], [data-branch]) { opacity: .8; filter: none; }
+  #seoktap-year-comparison .comparison-node[data-highlight], #seoktap-year-comparison .comparison-node[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 1px; z-index: 1; }
+  #seoktap-year-comparison .comparison-detail { min-height: 3.1rem; padding-block: 8px; color: var(--ink); font-size: 12px; overflow-wrap: anywhere; }
+  #seoktap-year-comparison .comparison-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--muted); }
+  #seoktap-year-comparison .comparison-legend span::before {
+    content: ''; display: inline-block; margin-right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--mark);
+  }
+  @media (max-width: 500px) {
+    #seoktap-year-comparison .comparison-content { padding-inline: 8px; }
+    #seoktap-year-comparison .comparison-header { padding-inline: 12px; }
+  }
+  @media (pointer: coarse) { #seoktap-year-comparison .comparison-node { height: 42px; } }
+  @media (prefers-reduced-motion: reduce) { #seoktap-year-comparison .comparison-node { transition: none; } }
+#seoktap-year-comparison .comparison-graph { box-sizing:border-box }
+#seoktap-year-comparison[data-hierarchy] .comparison-graph { min-width:0; background:radial-gradient(circle,#dfccc6 1px,transparent 1.15px) 0 0/16px 16px,#fffaf5 }
+#seoktap-year-comparison[data-hierarchy] .comparison-lanes span:nth-child(2) { display:block }
+#seoktap-year-comparison .comparison-node { text-overflow:clip; }
+#seoktap-year-comparison .comparison-node[data-person][data-person] { white-space:normal;word-break:break-all;overflow:visible;height:auto;min-height:18px;line-height:14px;padding:1px 2px;box-sizing:border-box }
+#seoktap-year-comparison [data-scale] {font-size:12px;color:#65565b}

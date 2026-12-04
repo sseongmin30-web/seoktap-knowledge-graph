@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import styles from './chat.module.css';
 
 export type Evidence = {
+  kind?: ParticipantKind;
   id: string;
   name: string;
   category: string;
@@ -22,6 +23,10 @@ export type Result = {
   relationship?: string;
   label?: string;
   title?: string;
+  rates?: { label: string; total: number; repeat: number; rate: number | null }[];
+  boothDays?: { days: number[]; series: { year: number; counts: number[]; periods: number[] }[]; change: string; insight: string };
+  boothBreakdown?: { years: number[]; rows: { group: string; category: string; counts: Record<number, number> }[] };
+  returningGroups?: { category: string; names: string[]; singleYear: number }[];
   genreShares?: {
     year: number;
     total: number;
@@ -92,7 +97,7 @@ function layoutNetwork(rows: Evidence[], participantKind: NodeKind): GraphLayout
         for (let index = 0; index < count; index++) {
           const row = members[cursor++];
           const angle = (index / count - .25) * 2 * Math.PI + (ring % 2) * .12;
-          addNode(`participant:${row.id}`, participantKind, row.name,
+          addNode(`participant:${row.id}`, row.kind ?? participantKind, row.name,
             centerX + Math.cos(angle) * (120 + ring * 107),
             centerY + Math.sin(angle) * (78 + ring * 67));
         }
@@ -116,7 +121,7 @@ const activities = [
   ] },
 ] as const;
 
-function layoutExplorer(expanded: Set<string>, records: ExplorerRecord[]) {
+function layoutExplorer(expanded: Set<string>, records: ExplorerRecord[], loading: boolean) {
   const nodes = new Map<string, GraphNode>();
   const edges = new Map<string, [string, string]>();
   const branchIds = new Set<string>();
@@ -153,7 +158,9 @@ function layoutExplorer(expanded: Set<string>, records: ExplorerRecord[]) {
         const date = `${year} day${day}`;
         const dayId = `${festivalId}/${day}`;
         const dayRows = records.filter((row) => row.day === date);
-        addBranch(dayId, 'day', dayLabel(date), 1, dayRows.length ? () => {
+        // Keep the day expandable while its participation records are on the way.
+        addBranch(dayId, 'day', dayLabel(date), 1, loading || dayRows.length ? () => {
+          if (loading) return;
           for (const activity of activities) {
             const activityId = `${dayId}/${activity.kind}`;
             const activityRows = dayRows.filter((row) => row.relationship === activity.relationship);
@@ -238,7 +245,8 @@ function NetworkView({
         <button type="button" onClick={() => {
           setZoom(undefined);
           setHovered('');
-          viewport.current?.scrollTo(0, 0);
+          drag.current = null;
+          viewport.current?.scrollTo({ left: 0, top: 0, behavior: 'instant' });
           onReset();
         }}>그래프 초기화</button>
       </div>
@@ -291,6 +299,57 @@ function NetworkView({
   );
 }
 
+function BoothDays({ data }: { data: NonNullable<Result['boothDays']> }) {
+  const { days, series, change, insight } = data;
+  const peak = Math.max(1, ...series.flatMap(row => row.counts));
+  return <div className={styles.boothDays}>
+    <div><h4>일자별 부스 운영 관계 수 (건)</h4>
+      <div className={styles.dayLegend}>{series.map(row => <span key={row.year} data-year={row.year}>{row.year}년</span>)}</div>
+      <div className={styles.dayChart}>{days.map((day,i) => <div key={day}>
+        <div className={styles.barPair}>{series.map(row => <div data-year={row.year} key={row.year}
+          aria-label={`${row.year}년 ${day}일차 ${row.counts[i]}건`} style={{height: row.counts[i]/peak*100+'%'}}>
+          <b>{row.counts[i]}</b></div>)}</div><strong>{day}일차</strong></div>)}</div>
+      {change && <p>{change}</p>}
+    </div>
+    <div><h4>운영 기간별 참여 주체 수 (개)</h4>
+      <table><thead><tr><th>운영 기간</th>{series.map(row => <th key={row.year}>{row.year}년</th>)}</tr></thead>
+        <tbody>{days.map((_,i) => <tr key={i}><th scope="row">{i+1}일 운영</th>{series.map(row => <td key={row.year}>{row.periods[i]}</td>)}</tr>)}</tbody></table>
+      <small>학생참여주체와 외부 조직을 포함합니다. 한 주체가 하루 운영하면 1건이며, 운영 기간은 조회한 일차를 기준으로 셉니다.</small>
+    </div>
+    {insight && insight !== change && <strong className={styles.dayInsight}>{insight}</strong>}
+  </div>;
+}
+
+function IndustryComparison({ years, evidence }: { years: NonNullable<Result['genreShares']>; evidence: Evidence[] }) {
+  const categories = [...years[0].shares].sort((a, b) => b.count - a.count);
+  const peak = Math.max(1, ...years.flatMap(year => year.shares.map(row => row.count)));
+  const sectors = years.map(year => new Set(evidence.filter(row => row.year === year.year).map(row => row.category)));
+  const firstIds = new Set(evidence.filter(row => row.year === years[0].year).map(row => row.id));
+  const common = new Set(evidence.filter(row => row.year === years[1]?.year && firstIds.has(row.id)).map(row => row.id));
+  const absent = sectors[1] ? [...sectors[0]].filter(name => !sectors[1].has(name)) : [];
+  return <div className={styles.industryComparison}>
+    <div>
+      <p>{years.map(year => `${year.year}년 외부 조직 ${year.total}개`).join(' · ')}</p>
+      <table><caption>산업군별 부스 운영 조직 수와 비율</caption>
+        <thead><tr><th scope="col">산업군</th><th scope="col">연도별 비교</th></tr></thead>
+        <tbody>{categories.map(({ category }) => <tr key={category}><th scope="row">{category}</th><td>
+          {years.map(year => {
+            const share = year.shares.find(row => row.category === category)!;
+            return <div className={styles.industryBar} key={year.year}>
+              <span>{year.year}</span><span aria-hidden="true"><i data-year={year.year} style={{width: share.count / peak * 100 + '%'}} /></span>
+              <span>{share.count}개 · {share.percent}%</span>
+            </div>;
+          })}
+        </td></tr>)}</tbody>
+      </table>
+    </div>
+    <aside><strong>참여 산업군</strong><p>{years.map((year, i) => `${year.year}년 ${sectors[i].size}종`).join(' → ')}</p>
+      {absent.length > 0 && <p>{absent.join('·')} 분야는 {years[1].year}년에 참여 기록이 없어요.</p>}
+      {years.length === 2 && <><strong>두 해 연속 참여한 외부 조직</strong><p>{common.size}개</p></>}
+    </aside>
+  </div>;
+}
+
 export function GraphResults({ result }: { result: Result }) {
   const [day, setDay] = useState('');
   const [selected, setSelected] = useState('');
@@ -299,7 +358,11 @@ export function GraphResults({ result }: { result: Result }) {
 
   const days = [...new Set(result.evidence.map((row) => row.day))];
   const rows = result.evidence.filter((row) => !day || row.day === day);
-  const tree = expanded && layoutExplorer(expanded, explorer?.state === 'ready' ? explorer.records : []);
+  const tree = expanded && layoutExplorer(
+    expanded,
+    explorer?.state === 'ready' ? explorer.records : [],
+    explorer?.state === 'loading',
+  );
   const layout = tree ? tree.layout : layoutNetwork(rows, resultKind(result.label));
   const branchIds = tree ? tree.branchIds : new Set<string>();
   const { edges } = layout;
@@ -354,6 +417,7 @@ export function GraphResults({ result }: { result: Result }) {
   }
 
   const genreShares = result.genreShares;
+  const categoryLabel = result.label === '학생참여주체' ? '소속 유형' : '장르';
   const selectedNode = layout.nodes.get(selected);
   const detail = selectedNode?.record ?? related[0];
   const selectedDays = selectedNode?.record ? [selectedNode.record.day] : [...new Set(related.map((row) => row.day))];
@@ -362,10 +426,35 @@ export function GraphResults({ result }: { result: Result }) {
     <>
       <section className={styles.resultSection} aria-labelledby="table-title">
         <h3 id="table-title">결과 표</h3>
-        <div className={styles.tableWrap} tabIndex={0} aria-label={genreShares ? '장르별 출연 비율 표' : '참여 기록 표'}>
-          {genreShares ? (
+        <div className={styles.tableWrap} tabIndex={0} aria-label={genreShares && result.label === '조직' ? '외부 조직 산업군 비교' : genreShares ? `${categoryLabel}별 출연 비율 표` : '참여 기록 표'}>
+          {result.rates ? <div className={styles.returnRates} aria-label="두 해 모두 참여한 비율">
+            {result.rates.map(row => <div key={row.label}><strong>{row.rate === null ? '산출 불가' : (100 * row.rate).toFixed(1) + '%'}</strong>
+              <span>{row.label} · {row.total}개 중 {row.repeat}개</span></div>)}
+          </div> : result.boothDays ? <BoothDays data={result.boothDays} /> : genreShares && result.label === '조직' ? (
+            <IndustryComparison years={genreShares} evidence={result.evidence} />
+          ) : result.boothBreakdown ? (
             <table>
-              <thead><tr><th scope="col">장르</th>{genreShares.map(({ year, total }) =>
+              <caption>학생 소속·외부 조직 산업군별 고유 부스 운영 주체 수</caption>
+              <thead><tr><th scope="col">운영 주체</th><th scope="col">소속 또는 산업군</th>
+                {result.boothBreakdown.years.map(year => <th scope="col" key={year}>{year}년</th>)}</tr></thead>
+              <tbody>{result.boothBreakdown.rows.map(row => (
+                <tr key={row.group + row.category}><td>{row.group}</td><th scope="row">{row.category}</th>
+                  {result.boothBreakdown!.years.map(year => <td key={year}>{row.counts[year] ?? 0}개</td>)}</tr>
+              ))}</tbody>
+            </table>
+          ) : result.returningGroups ? (
+            <table className={styles.returningTeams}>
+              <thead><tr><th scope="col">학생팀 소속</th><th scope="col">두 해 연속 공연한 팀</th></tr></thead>
+              <tbody>{result.returningGroups.map(({ category, names, singleYear }) => (
+                <tr key={category} data-empty={names.length === 0}>
+                  <th scope="row">{category}<br />{names.length}팀</th>
+                  <td>{names.length ? names.join(' · ') : `${singleYear}팀 모두 한 해만 공연`}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          ) : genreShares ? (
+            <table>
+              <thead><tr><th scope="col">{categoryLabel}</th>{genreShares.map(({ year, total }) =>
                 <th key={year} scope="col">{year}년 · 총 {total}팀</th>)}</tr></thead>
               <tbody>{genreShares[0].shares.map(({ category }, index) => (
                 <tr key={category}><th scope="row">{category}</th>{genreShares.map(({ year, shares }) =>
@@ -427,7 +516,7 @@ export function GraphResults({ result }: { result: Result }) {
             </aside>
           </div>
           <div className={styles.legend}>
-            {(expanded ? ['festival', 'day', 'performance', 'booth', 'artist', 'student', 'organization'] as const : ['festival', 'day', resultKind(result.label)] as const)
+            {(expanded ? ['festival', 'day', 'performance', 'booth', 'artist', 'student', 'organization'] as const : (result.boothBreakdown || result.boothDays || result.evidence.some(row => row.kind)) ? ['festival', 'day', 'student', 'organization'] as const : ['festival', 'day', resultKind(result.label)] as const)
               .map((kind) => <span key={kind} data-node={kind}>{kinds[kind]}</span>)}
             {!expanded && <span>HAS_DAY · {result.relationship}</span>}
           </div>
