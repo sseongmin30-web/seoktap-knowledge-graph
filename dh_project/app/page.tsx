@@ -130,7 +130,11 @@ export default function Home() {
             </div>
             <div className={`${styles.card} ${styles.answer}`}>
               <p>{current.error ?? result?.answer}</p>
-              {Boolean(result?.genreShares?.length) && <small>같은 팀이 한 해에 여러 날 공연해도 한 번만 집계했어요.</small>}
+              {Boolean(result?.genreShares?.length) && <small>
+                {result?.relationship === 'OPERATED_BOOTH_IN'
+                  ? '같은 조직이 한 해에 여러 번 부스를 운영해도 한 번만 집계했어요.'
+                  : '같은 팀이 한 해에 여러 날 공연해도 한 번만 집계했어요.'}
+              </small>}
             </div>
             {result && result.evidence.length > 0 && <GraphResults result={result} />}
             {result?.cypher && (
