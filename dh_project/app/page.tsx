@@ -88,7 +88,7 @@ export default function Home() {
 
       <section className={styles.hero} aria-labelledby="title">
         <div className={styles.wrap}>
-          <p className={styles.eyebrow}>고려대학교 디지털인문학응용 · D팀</p>
+          <p className={styles.eyebrow}>고려대학교 디지털인문학응용 · D팀 <span style={{ display: 'inline-block' }}>· 웹 개발 · 심성민</span></p>
           <h1 id="title">석탑대동제 <span>지식그래프</span></h1>
           <p className={styles.intro}>누가 무대에 올랐고, 누가 부스를 운영했을까요? 고려대학교 두 해의 축제 참여 기록을 따라가 보세요.</p>
           <div className={styles.scope} aria-label="데이터 범위">
@@ -173,7 +173,7 @@ export default function Home() {
         </section>
       </div>
 
-      <footer className={styles.footer}><div className={styles.wrap}>고려대학교 석탑대동제 지식그래프 · 디지털인문학응용 D팀</div></footer>
+      <footer className={styles.footer}><div className={styles.wrap}>고려대학교 석탑대동제 지식그래프 · 디지털인문학응용 D팀 <span style={{ display: 'inline-block' }}>· 웹 개발 · 심성민</span></div></footer>
     </main>
   );
 }
